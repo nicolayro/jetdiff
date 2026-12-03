@@ -6,7 +6,7 @@ license.workspace = true
 
 [features]
 default = ["gui", "tui"]
-gui = ["dep:gpui", "dep:jetdiff-ui"]
+gui = ["dep:gpui", "dep:jetdiff-ui", "gpui/default"]
 tui = ["dep:jetdiff-tui"]
 
 [dependencies]
