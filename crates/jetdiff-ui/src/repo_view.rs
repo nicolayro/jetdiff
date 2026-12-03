@@ -10,7 +10,7 @@ use gpui::{
     AnyElement, App, Context, Entity, FocusHandle, Focusable, Render, Subscription, Task, Window,
     actions, div, prelude::*,
 };
-use jetdiff_app::help::{DIFF_KEYMAP_BAR, WALKTHROUGH_KEYMAP_BAR};
+use jetdiff_app::help::{COMPACT_KEYMAP_BAR, DIFF_KEYMAP_BAR, WALKTHROUGH_KEYMAP_BAR};
 use jetdiff_app::{
     Applied, Commits, DiskChange, Notification, ReadJob, RepoSource, Show, Shown, empty_diff,
 };
@@ -41,7 +41,8 @@ actions!(
         NextCommit,
         PrevCommit,
         ToggleWalkthrough,
-        SourceReload
+        SourceReload,
+        JumpToSource
     ]
 );
 
@@ -49,6 +50,12 @@ actions!(
 enum Landing {
     Hunk(usize),
     LastHunk,
+}
+
+/// The file on disk and the line, 1-based, for whoever embeds the view to open in an editor.
+pub struct OpenSource {
+    pub path: std::path::PathBuf,
+    pub line: usize,
 }
 
 pub struct RepoView {
@@ -173,6 +180,14 @@ impl RepoView {
     fn source_reload(&mut self, _: &SourceReload, _: &mut Window, cx: &mut Context<Self>) {
         let job = self.repo_source.source_reload();
         self.read(job, cx);
+    }
+
+    fn jump_to_source(&mut self, _: &JumpToSource, _: &mut Window, cx: &mut Context<Self>) {
+        let Some((path, line)) = self.diff.read(cx).source_location() else {
+            return;
+        };
+        let path = self.repo_source.repo().root().join(path);
+        cx.emit(OpenSource { path, line });
     }
 
     fn changed_on_disk(&mut self, change: DiskChange, cx: &mut Context<Self>) {
@@ -355,6 +370,8 @@ impl RepoView {
     }
 }
 
+impl gpui::EventEmitter<OpenSource> for RepoView {}
+
 /// The walkthrough when it is shown, since the diff isn't drawn then. Focus on what isn't drawn
 /// takes the keys away from the view.
 impl Focusable for RepoView {
@@ -373,13 +390,21 @@ impl Render for RepoView {
         let question = self.question.map(|question| {
             confirm_dialog(self.question_text(question, cx), &theme.palette, self.scale)
         });
-        let keys = match walkthrough {
-            Some(_) => WALKTHROUGH_KEYMAP_BAR.as_slice(),
-            None => DIFF_KEYMAP_BAR.as_slice(),
+        let settings = cx.global::<Settings>();
+        let keys = match (walkthrough, settings.compact_keymap_bar) {
+            (Some(_), false) => WALKTHROUGH_KEYMAP_BAR.as_slice(),
+            (Some(_), true) => &[],
+            (None, false) => DIFF_KEYMAP_BAR.as_slice(),
+            (None, true) => COMPACT_KEYMAP_BAR.as_slice(),
+        };
+        let version = if settings.compact_keymap_bar {
+            ""
+        } else {
+            settings.version
         };
         let keymap_bar = keymap_bar(
             keys,
-            cx.global::<Settings>().version,
+            version,
             self.notification_slot.clone(),
             &theme.palette,
             self.scale,
@@ -420,6 +445,7 @@ impl Render for RepoView {
             .on_action(cx.listener(Self::focus_up))
             .on_action(cx.listener(Self::toggle_side_panel))
             .on_action(cx.listener(Self::source_reload))
+            .on_action(cx.listener(Self::jump_to_source))
             .on_action(cx.listener(|this, _: &NextFile, _, cx| {
                 this.files.update(cx, |t, cx| t.step(true, cx))
             }))

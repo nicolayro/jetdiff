@@ -136,6 +136,17 @@ impl FileDiffView {
         view
     }
 
+    /// The cursor's line in Right, the file on disk in Branch and Local changes, 1-based.
+    pub(crate) fn source_location(&self) -> Option<(String, usize)> {
+        let cursor = self.mode.cursor_location();
+        let line = match cursor.side {
+            Side::Right => cursor.line,
+            Side::Left => self.mode.diff().mapping().transfer(Side::Left, cursor.line),
+        };
+        let path = &self.paths[1];
+        (!path.is_empty()).then(|| (path.clone(), line + 1))
+    }
+
     pub fn set_can_rollback(&mut self, can_rollback: bool) {
         self.can_rollback = can_rollback;
     }
