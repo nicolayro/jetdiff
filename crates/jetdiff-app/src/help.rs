@@ -12,6 +12,9 @@ pub const DIFF_KEYMAP_BAR: [Keys; 6] = [
     (&["q"], "quit"),
 ];
 
+/// For an app that embeds the views and has keys of its own around them.
+pub const COMPACT_KEYMAP_BAR: [Keys; 1] = [(&["?"], "all keys")];
+
 /// No `?`, since the help is not shown in the walkthrough.
 pub const WALKTHROUGH_KEYMAP_BAR: [Keys; 7] = [
     (&["Tab", "⇧Tab"], "step"),

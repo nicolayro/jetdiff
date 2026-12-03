@@ -20,6 +20,8 @@ pub struct Settings {
     pub walkthrough: Writer,
     /// Shown at the right of the keymap bar.
     pub version: &'static str,
+    /// Only `?` and the notifications in the keymap bar, without the version.
+    pub compact_keymap_bar: bool,
 }
 
 impl Global for Settings {}
@@ -40,6 +42,7 @@ impl Settings {
                 language: config.walkthrough.language.clone(),
             },
             version,
+            compact_keymap_bar: false,
         }
     }
 }

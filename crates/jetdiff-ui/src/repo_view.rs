@@ -10,7 +10,7 @@ use gpui::{
     AnyElement, App, Context, Entity, FocusHandle, Focusable, Render, Subscription, Task, Window,
     actions, div, prelude::*,
 };
-use jetdiff_app::help::{DIFF_KEYMAP_BAR, WALKTHROUGH_KEYMAP_BAR};
+use jetdiff_app::help::{COMPACT_KEYMAP_BAR, DIFF_KEYMAP_BAR, WALKTHROUGH_KEYMAP_BAR};
 use jetdiff_app::{
     Applied, Commits, DiskChange, Notification, ReadJob, RepoSource, Show, Shown, empty_diff,
 };
@@ -336,13 +336,21 @@ impl Render for RepoView {
         let question = self.question.map(|question| {
             confirm_dialog(self.question_text(question, cx), &theme.palette, self.scale)
         });
-        let keys = match walkthrough {
-            Some(_) => WALKTHROUGH_KEYMAP_BAR.as_slice(),
-            None => DIFF_KEYMAP_BAR.as_slice(),
+        let settings = cx.global::<Settings>();
+        let keys = match (walkthrough, settings.compact_keymap_bar) {
+            (Some(_), false) => WALKTHROUGH_KEYMAP_BAR.as_slice(),
+            (Some(_), true) => &[],
+            (None, false) => DIFF_KEYMAP_BAR.as_slice(),
+            (None, true) => COMPACT_KEYMAP_BAR.as_slice(),
+        };
+        let version = if settings.compact_keymap_bar {
+            ""
+        } else {
+            settings.version
         };
         let keymap_bar = keymap_bar(
             keys,
-            cx.global::<Settings>().version,
+            version,
             self.notification_slot.clone(),
             &theme.palette,
             self.scale,
