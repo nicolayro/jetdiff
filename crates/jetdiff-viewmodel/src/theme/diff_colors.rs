@@ -13,7 +13,7 @@ pub struct DiffColors {
 }
 
 impl DiffColors {
-    pub(super) fn new(background: Rgba, hunk_minimap: Rgba, editor_bg: Rgba) -> Self {
+    pub fn new(background: Rgba, hunk_minimap: Rgba, editor_bg: Rgba) -> Self {
         Self {
             background,
             hunk_minimap,

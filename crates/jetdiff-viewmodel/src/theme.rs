@@ -67,4 +67,10 @@ impl Theme {
     pub fn syntax(&self, token: Token) -> SyntaxStyle {
         self.syntax[token as usize]
     }
+
+    /// For an app that embeds the views, so the code gets the colors of the app.
+    pub fn with_syntax(mut self, style: impl Fn(Token) -> SyntaxStyle) -> Self {
+        self.syntax = Token::ALL.map(style);
+        self
+    }
 }
