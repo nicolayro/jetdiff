@@ -12,7 +12,8 @@ use gpui::{
 };
 use jetdiff_app::help::{DIFF_KEYMAP_BAR, WALKTHROUGH_KEYMAP_BAR};
 use jetdiff_app::{
-    Applied, Commits, DiskChange, Notification, ReadJob, RepoSource, Show, Shown, empty_diff,
+    Applied, Commits, DiskChange, Notification, PastLastHunk, ReadJob, RepoSource, Show, Shown,
+    empty_diff,
 };
 use jetdiff_viewmodel::metrics::FONT_SIZE;
 
@@ -45,6 +46,12 @@ actions!(
     ]
 );
 
+#[derive(Clone, Copy)]
+enum Landing {
+    Hunk(usize),
+    LastHunk,
+}
+
 pub struct RepoView {
     repo_source: RepoSource,
     selection: Entity<Selection>,
@@ -54,8 +61,8 @@ pub struct RepoView {
     /// Only for a folder, not for a commit or a PR.
     commits: Option<Entity<CommitList>>,
     walkthrough: Option<walkthrough::OpenWalkthrough>,
-    /// The hunk the diff lands on once the file opened from the walkthrough is loaded.
-    landing: Option<usize>,
+    /// Where the diff lands once the next file is loaded.
+    landing: Option<Landing>,
     /// The popup over the diff, about the walkthrough.
     question: Option<walkthrough::Question>,
     scale: f32,
@@ -91,6 +98,9 @@ impl RepoView {
                 this.zoomed(e.font_size, cx)
             }),
             cx.subscribe(&diff, |this, _, e: &Rollback, cx| this.rollback(e, cx)),
+            cx.subscribe(&diff, |this, _, past: &PastLastHunk, cx| {
+                this.past_last_hunk(past, cx)
+            }),
         ];
 
         let (mut commit_list, mut watcher) = (None, None);
@@ -227,9 +237,34 @@ impl RepoView {
     fn load(&mut self, cx: &mut Context<Self>) {
         let show = self.repo_source.load(self.selection.read(cx).0);
         self.show(show, cx);
-        if let Some(hunk) = self.landing.take() {
-            self.diff.update(cx, |diff, cx| diff.land_on_hunk(hunk, cx));
+        match self.landing.take() {
+            Some(Landing::Hunk(hunk)) => {
+                self.diff.update(cx, |diff, cx| diff.land_on_hunk(hunk, cx))
+            }
+            Some(Landing::LastHunk) => self.diff.update(cx, |diff, cx| diff.land_on_last_hunk(cx)),
+            None => {}
         }
+    }
+
+    fn past_last_hunk(&mut self, past: &PastLastHunk, cx: &mut Context<Self>) {
+        let Some(next) = self.files.read(cx).next_file(past.forward(), cx) else {
+            // A file that is added later gets the hint first
+            self.diff.update(cx, |diff, _| diff.forget_past_last_hunk());
+            return;
+        };
+        if !past.goes_on() {
+            self.notification_slot.update(cx, |slot, cx| {
+                slot.show_brief(Notification::info(past.hint()), cx)
+            });
+            return;
+        }
+        self.landing = Some(if past.forward() {
+            Landing::Hunk(0)
+        } else {
+            Landing::LastHunk
+        });
+        self.selection
+            .update(cx, |selection, cx| selection.set(Some(next), cx));
     }
 
     /// If it is the same file as before, with new content, the cursor and scroll are kept.

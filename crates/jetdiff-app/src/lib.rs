@@ -11,6 +11,7 @@ pub mod keys;
 pub mod notification;
 pub mod notification_slot;
 pub mod overlay_slot;
+pub mod past_last_hunk;
 pub mod repo_source;
 pub mod walkthrough;
 pub mod watcher;
@@ -25,6 +26,7 @@ pub use keys::{AppCommand, BINDINGS, app_command};
 pub use notification::{Notification, NotificationLevel};
 pub use notification_slot::{NotificationSlot, Progress, SlotContent};
 pub use overlay_slot::{Overlay, OverlaySlot};
+pub use past_last_hunk::{PastLastHunk, PastLastHunkMemory};
 pub use repo_source::{Applied, ReadJob, RepoRead, RepoSource, Show, Shown};
 pub use watcher::{DiskChange, Watcher};
 

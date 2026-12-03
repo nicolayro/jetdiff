@@ -18,6 +18,10 @@ pub enum Command {
     HalfPageUp,
     NextHunk,
     PreviousHunk,
+    /// F7 and Shift+F7: a hunk like `NextHunk` and `PreviousHunk`. Past the last one the UI goes on
+    /// to the next file, like `NextDiff` in IntelliJ.
+    NextDiff,
+    PreviousDiff,
     /// Does nothing when only one side is shown, or the side is already active.
     FocusSide(Side),
     /// The fold at the cursor, like `ExpandRegionAction`.

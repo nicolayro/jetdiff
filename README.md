@@ -110,7 +110,8 @@ A small, vim-inspired keymap for reading. The bar at the bottom shows the most i
 | `0` `$`                             | Scroll to the start and the end of the line                                                          |
 | `gg` `G`                            | First and last line                                                                                  |
 | `d` `u`, Ctrl+d Ctrl+u              | Half a page down and up                                                                              |
-| `n` `p`, Ctrl+n Ctrl+p, F7 Shift+F7 | Next and previous change                                                                             |
+| `n` `p`, Ctrl+n Ctrl+p              | Next and previous hunk                                                                               |
+| F7 Shift+F7                         | Next and previous hunk. Pressed twice past the last one, on to the next or previous file             |
 | `H` `L`                             | To the left and the right side. Split only                                                           |
 | `o`                                 | Open the fold at the cursor. Clicking a fold also opens it                                           |
 | `f`                                 | Open all folds, or close them all                                                                    |
