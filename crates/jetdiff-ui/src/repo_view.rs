@@ -337,11 +337,11 @@ impl Render for RepoView {
             confirm_dialog(self.question_text(question, cx), &theme.palette, self.scale)
         });
         let settings = cx.global::<Settings>();
-        let keys = match (walkthrough, settings.compact_keymap_bar) {
-            (Some(_), false) => WALKTHROUGH_KEYMAP_BAR.as_slice(),
-            (Some(_), true) => &[],
-            (None, false) => DIFF_KEYMAP_BAR.as_slice(),
-            (None, true) => COMPACT_KEYMAP_BAR.as_slice(),
+        let keys = match (walkthrough.is_some(), settings.compact_keymap_bar) {
+            (true, false) => WALKTHROUGH_KEYMAP_BAR.as_slice(),
+            (true, true) => &[],
+            (false, false) => DIFF_KEYMAP_BAR.as_slice(),
+            (false, true) => COMPACT_KEYMAP_BAR.as_slice(),
         };
         let version = if settings.compact_keymap_bar {
             ""
