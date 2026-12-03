@@ -41,9 +41,16 @@ actions!(
         NextCommit,
         PrevCommit,
         ToggleWalkthrough,
-        SourceReload
+        SourceReload,
+        JumpToSource
     ]
 );
+
+/// The file on disk and the line, 1-based, for whoever embeds the view to open in an editor.
+pub struct OpenSource {
+    pub path: std::path::PathBuf,
+    pub line: usize,
+}
 
 pub struct RepoView {
     repo_source: RepoSource,
@@ -164,6 +171,14 @@ impl RepoView {
     fn source_reload(&mut self, _: &SourceReload, _: &mut Window, cx: &mut Context<Self>) {
         let job = self.repo_source.source_reload();
         self.read(job, cx);
+    }
+
+    fn jump_to_source(&mut self, _: &JumpToSource, _: &mut Window, cx: &mut Context<Self>) {
+        let Some((path, line)) = self.diff.read(cx).source_location() else {
+            return;
+        };
+        let path = self.repo_source.repo().root().join(path);
+        cx.emit(OpenSource { path, line });
     }
 
     fn changed_on_disk(&mut self, change: DiskChange, cx: &mut Context<Self>) {
@@ -318,6 +333,8 @@ impl RepoView {
     }
 }
 
+impl gpui::EventEmitter<OpenSource> for RepoView {}
+
 /// The walkthrough when it is shown, since the diff isn't drawn then. Focus on what isn't drawn
 /// takes the keys away from the view.
 impl Focusable for RepoView {
@@ -383,6 +400,7 @@ impl Render for RepoView {
             .on_action(cx.listener(Self::focus_up))
             .on_action(cx.listener(Self::toggle_side_panel))
             .on_action(cx.listener(Self::source_reload))
+            .on_action(cx.listener(Self::jump_to_source))
             .on_action(cx.listener(|this, _: &NextFile, _, cx| {
                 this.files.update(cx, |t, cx| t.step(true, cx))
             }))

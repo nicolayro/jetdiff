@@ -22,6 +22,8 @@ pub enum AppCommand {
     SourceReload,
     ToggleHelp,
     HideHelp,
+    /// The file on disk at the cursor's line, like `Jump to Source` in IntelliJ.
+    JumpToSource,
     Quit,
 }
 
@@ -48,6 +50,8 @@ pub const BINDINGS: &[(&str, AppCommand)] = &[
     ("r", AppCommand::SourceReload),
     ("?", AppCommand::ToggleHelp),
     ("escape", AppCommand::HideHelp),
+    ("secondary-down", AppCommand::JumpToSource),
+    ("f4", AppCommand::JumpToSource),
     ("q", AppCommand::Quit),
     ("secondary-q", AppCommand::Quit),
     ("secondary-w", AppCommand::Quit),
@@ -69,6 +73,8 @@ fn parse(binding: &str) -> Option<Key> {
         "tab" => KeyCode::Tab,
         "enter" => KeyCode::Enter,
         "escape" => KeyCode::Escape,
+        "down" => KeyCode::Down,
+        "f4" => KeyCode::F(4),
         _ => {
             let mut chars = name.chars();
             match (chars.next(), chars.next()) {

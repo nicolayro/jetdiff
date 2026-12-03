@@ -307,6 +307,7 @@ impl App {
                 self.effect(effect)?;
             }
             AppCommand::ZoomIn | AppCommand::ZoomOut | AppCommand::ResetZoom => {}
+            AppCommand::JumpToSource => return Ok(false),
             AppCommand::SourceReload => self.source_reload(),
             AppCommand::NextFile | AppCommand::PrevFile => {
                 let forward = cmd == AppCommand::NextFile;
