@@ -41,6 +41,13 @@ const SIDES: [Side; 2] = [Side::Left, Side::Right];
 /// The user wants to roll back a hunk. Sent to whoever can write the file.
 pub struct Rollback(pub RollbackRequest);
 
+/// F7 or Shift+F7 found no more hunks in the file. `again` when the key before was the same, with
+/// the same result, so whoever has the files can go on to the next one.
+pub struct PastLastHunk {
+    pub forward: bool,
+    pub again: bool,
+}
+
 /// New font size after zoom, so the rest of the window can follow.
 pub struct Zoomed {
     pub font_size: f32,
@@ -69,6 +76,8 @@ pub struct FileDiffView {
     /// Right is a file in Local changes, so hunks can be rolled back.
     can_rollback: bool,
     overlay: OverlaySlot,
+    /// The direction of an F7 that found no more hunks, until another key.
+    past_last_hunk: Option<bool>,
     /// Left and Right path for `y`. Empty when there is no file.
     paths: [String; 2],
     /// Owned by whoever makes the diff, and drawn above the keymap bar.
@@ -116,6 +125,7 @@ impl FileDiffView {
             hunk_minimap_marks: Rc::new([Vec::new(), Vec::new()]),
             can_rollback: false,
             overlay: OverlaySlot::default(),
+            past_last_hunk: None,
             paths,
             notification_slot,
             draws_keymap_bar: false,
@@ -145,6 +155,12 @@ impl FileDiffView {
         cx.notify();
     }
 
+    pub fn land_on_last_hunk(&mut self, cx: &mut Context<Self>) {
+        if let Some(last) = self.mode.diff().hunks().len().checked_sub(1) {
+            self.land_on_hunk(last, cx);
+        }
+    }
+
     /// A new file in the same view. Zoom is kept; cursor and scroll start over.
     pub fn set_diff(&mut self, diff: FileDiff, paths: [String; 2], cx: &mut Context<Self>) {
         self.overlay.cancel_rollback();
@@ -158,6 +174,7 @@ impl FileDiffView {
         );
         self.scroll = ScrollAnimator::new(NAV_ANIMATION_MS);
         self.keys.reset();
+        self.past_last_hunk = None;
         self.initialized = false;
         self.landing = None;
         self.shared.clear();
@@ -323,6 +340,17 @@ impl FileDiffView {
             return;
         };
         let out = self.mode.execute(cmd, vp, self.horizontal());
+        let diff_step = match cmd {
+            Command::NextDiff => Some(true),
+            Command::PreviousDiff => Some(false),
+            _ => None,
+        };
+        let past = diff_step.filter(|_| !out.changed);
+        let again = past.is_some() && past == self.past_last_hunk;
+        self.past_last_hunk = past.filter(|_| !again);
+        if let Some(forward) = past {
+            cx.emit(PastLastHunk { forward, again });
+        }
         if let (Command::ToggleFolds, true) = (cmd, out.changed) {
             let closed = self.mode.any_fold_closed();
             self.fold_unchanged = closed;
@@ -495,6 +523,7 @@ impl FileDiffView {
     fn on_mouse_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus);
         self.keys.reset();
+        self.past_last_hunk = None;
         self.overlay.close();
         let Some(target) = self.hit(ev.position) else {
             return;
@@ -554,6 +583,7 @@ impl FileDiffView {
 }
 
 impl EventEmitter<Zoomed> for FileDiffView {}
+impl EventEmitter<PastLastHunk> for FileDiffView {}
 impl EventEmitter<Rollback> for FileDiffView {}
 
 impl Focusable for FileDiffView {

@@ -130,8 +130,8 @@ fn command(key: Key) -> Option<Command> {
         KeyCode::Left => ScrollLeft,
         KeyCode::Right => ScrollRight,
         // F7 and Shift+F7 are IntelliJ's `NextDiff` and `PreviousDiff`
-        KeyCode::F(7) if key.shift => PreviousHunk,
-        KeyCode::F(7) => NextHunk,
+        KeyCode::F(7) if key.shift => PreviousDiff,
+        KeyCode::F(7) => NextDiff,
         _ => return None,
     };
     Some(cmd)
@@ -218,8 +218,8 @@ mod tests {
     #[test]
     fn f7_and_arrow_keys() {
         let k = Key::new;
-        assert_eq!(last(&[k(KeyCode::F(7))]), c(NextHunk));
-        assert_eq!(last(&[k(KeyCode::F(7)).shift()]), c(PreviousHunk));
+        assert_eq!(last(&[k(KeyCode::F(7))]), c(NextDiff));
+        assert_eq!(last(&[k(KeyCode::F(7)).shift()]), c(PreviousDiff));
         assert_eq!(last(&[k(KeyCode::Down)]), c(MoveDown));
         assert_eq!(last(&[k(KeyCode::Up)]), c(MoveUp));
         assert_eq!(last(&[k(KeyCode::Left)]), c(ScrollLeft));

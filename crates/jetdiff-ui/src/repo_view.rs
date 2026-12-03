@@ -18,7 +18,7 @@ use jetdiff_viewmodel::metrics::FONT_SIZE;
 
 use crate::commit_list::{CommitList, SelectRow};
 use crate::confirm_dialog::confirm_dialog;
-use crate::file_diff::{FileDiffView, ResetZoom, Rollback, ZoomIn, ZoomOut, Zoomed};
+use crate::file_diff::{FileDiffView, PastLastHunk, ResetZoom, Rollback, ZoomIn, ZoomOut, Zoomed};
 use crate::file_tree::{FileTree, Selection};
 use crate::help::{HideHelp, ToggleHelp, keymap_bar};
 use crate::key_bindings::KEY_CONTEXT;
@@ -45,6 +45,12 @@ actions!(
     ]
 );
 
+#[derive(Clone, Copy)]
+enum Landing {
+    Hunk(usize),
+    LastHunk,
+}
+
 pub struct RepoView {
     repo_source: RepoSource,
     selection: Entity<Selection>,
@@ -54,8 +60,8 @@ pub struct RepoView {
     /// Only for a folder, not for a commit or a PR.
     commits: Option<Entity<CommitList>>,
     walkthrough: Option<walkthrough::OpenWalkthrough>,
-    /// The hunk the diff lands on once the file opened from the walkthrough is loaded.
-    landing: Option<usize>,
+    /// Where the diff lands once the next file is loaded.
+    landing: Option<Landing>,
     /// The popup over the diff, about the walkthrough.
     question: Option<walkthrough::Question>,
     scale: f32,
@@ -91,6 +97,9 @@ impl RepoView {
                 this.zoomed(e.font_size, cx)
             }),
             cx.subscribe(&diff, |this, _, e: &Rollback, cx| this.rollback(e, cx)),
+            cx.subscribe(&diff, |this, _, e: &PastLastHunk, cx| {
+                this.past_last_hunk(e, cx)
+            }),
         ];
 
         let (mut commit_list, mut watcher) = (None, None);
@@ -227,9 +236,37 @@ impl RepoView {
     fn load(&mut self, cx: &mut Context<Self>) {
         let show = self.repo_source.load(self.selection.read(cx).0);
         self.show(show, cx);
-        if let Some(hunk) = self.landing.take() {
-            self.diff.update(cx, |diff, cx| diff.land_on_hunk(hunk, cx));
+        match self.landing.take() {
+            Some(Landing::Hunk(hunk)) => {
+                self.diff.update(cx, |diff, cx| diff.land_on_hunk(hunk, cx))
+            }
+            Some(Landing::LastHunk) => self.diff.update(cx, |diff, cx| diff.land_on_last_hunk(cx)),
+            None => {}
         }
+    }
+
+    /// The first F7 past the last hunk says that the next one goes on, as in IntelliJ.
+    fn past_last_hunk(&mut self, e: &PastLastHunk, cx: &mut Context<Self>) {
+        let Some(next) = self.files.read(cx).next_file(e.forward, cx) else {
+            return;
+        };
+        if !e.again {
+            let hint = if e.forward {
+                "Press F7 again to go to the next file"
+            } else {
+                "Press Shift+F7 again to go to the previous file"
+            };
+            self.notification_slot
+                .update(cx, |slot, cx| slot.show_brief(Notification::info(hint), cx));
+            return;
+        }
+        self.landing = Some(if e.forward {
+            Landing::Hunk(0)
+        } else {
+            Landing::LastHunk
+        });
+        self.selection
+            .update(cx, |selection, cx| selection.set(Some(next), cx));
     }
 
     /// If it is the same file as before, with new content, the cursor and scroll are kept.
