@@ -2,7 +2,12 @@
 //! it to whoever embeds the view. A comment that is sent shows under its line when the cursor is
 //! there.
 
-use gpui::{ClipboardItem, Context, Div, Keystroke, div, prelude::*, px};
+use std::ops::Range;
+
+use gpui::{
+    Bounds, ClipboardItem, Context, Div, EntityInputHandler, Keystroke, Pixels, Point,
+    UTF16Selection, Window, div, prelude::*, px,
+};
 use jetdiff_core::side::Side;
 use jetdiff_viewmodel::{Cursor, ModeState, Viewport};
 
@@ -22,6 +27,8 @@ pub struct CommentWritten {
 pub(super) struct Draft {
     cursor: Cursor,
     text: String,
+    /// What a dead key or an input method is composing, before it becomes text.
+    marked: Option<String>,
 }
 
 pub(super) struct Sent {
@@ -65,6 +72,7 @@ impl FileDiffView {
         self.draft = Some(Draft {
             cursor,
             text: String::new(),
+            marked: None,
         });
         cx.notify();
     }
@@ -75,6 +83,10 @@ impl FileDiffView {
             return false;
         };
         let platform = k.modifiers.platform;
+        // Enter and Backspace belong to the input method while it composes
+        if draft.marked.is_some() && !platform {
+            return false;
+        }
         match k.key.as_str() {
             "escape" => self.draft = None,
             "enter" if k.modifiers.shift => draft.text.push('\n'),
@@ -90,11 +102,8 @@ impl FileDiffView {
                     draft.text.push_str(&text);
                 }
             }
-            _ if platform => return false,
-            _ if !k.modifiers.control => match &k.key_char {
-                Some(text) => draft.text.push_str(text),
-                None => return true,
-            },
+            // Text comes through the platform's input, so dead keys like ` and input methods work
+            _ if platform || !k.modifiers.control => return false,
             _ => {}
         }
         cx.notify();
@@ -139,7 +148,7 @@ impl FileDiffView {
         let (heading, text, writing) = match &self.draft {
             Some(draft) => (
                 "Comment · Enter sends · ⇧Enter new line · Esc cancels",
-                format!("{}▏", draft.text),
+                format!("{}{}▏", draft.text, draft.marked.as_deref().unwrap_or("")),
                 true,
             ),
             None => {
@@ -188,5 +197,99 @@ impl FileDiffView {
                 )
                 .child(div().text_color(palette.primary).child(text)),
         )
+    }
+}
+
+fn utf16_len(s: &str) -> usize {
+    s.encode_utf16().count()
+}
+
+/// Typed text, dead keys and input methods, while a comment is written. The text is only added
+/// to at the end, so ranges are empty except for what is being composed.
+impl EntityInputHandler for FileDiffView {
+    fn text_for_range(
+        &mut self,
+        _: Range<usize>,
+        _: &mut Option<Range<usize>>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<String> {
+        None
+    }
+
+    fn selected_text_range(
+        &mut self,
+        _: bool,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<UTF16Selection> {
+        let len = self
+            .draft
+            .as_ref()
+            .and_then(|d| d.marked.as_deref())
+            .map_or(0, utf16_len);
+        Some(UTF16Selection {
+            range: len..len,
+            reversed: false,
+        })
+    }
+
+    fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
+        let marked = self.draft.as_ref()?.marked.as_deref()?;
+        Some(0..utf16_len(marked))
+    }
+
+    fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(draft) = &mut self.draft {
+            draft.marked = None;
+            cx.notify();
+        }
+    }
+
+    fn replace_text_in_range(
+        &mut self,
+        _: Option<Range<usize>>,
+        text: &str,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(draft) = &mut self.draft {
+            draft.marked = None;
+            draft.text.push_str(text);
+            cx.notify();
+        }
+    }
+
+    fn replace_and_mark_text_in_range(
+        &mut self,
+        _: Option<Range<usize>>,
+        text: &str,
+        _: Option<Range<usize>>,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(draft) = &mut self.draft {
+            draft.marked = (!text.is_empty()).then(|| text.to_owned());
+            cx.notify();
+        }
+    }
+
+    fn bounds_for_range(
+        &mut self,
+        _: Range<usize>,
+        element_bounds: Bounds<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<Bounds<Pixels>> {
+        Some(element_bounds)
+    }
+
+    fn character_index_for_point(
+        &mut self,
+        _: Point<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<usize> {
+        None
     }
 }
