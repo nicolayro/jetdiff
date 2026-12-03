@@ -18,7 +18,9 @@ use jetdiff_viewmodel::metrics::FONT_SIZE;
 
 use crate::commit_list::{CommitList, SelectRow};
 use crate::confirm_dialog::confirm_dialog;
-use crate::file_diff::{FileDiffView, PastLastHunk, ResetZoom, Rollback, ZoomIn, ZoomOut, Zoomed};
+use crate::file_diff::{
+    CommentWritten, FileDiffView, PastLastHunk, ResetZoom, Rollback, ZoomIn, ZoomOut, Zoomed,
+};
 use crate::file_tree::{FileTree, Selection};
 use crate::help::{HideHelp, ToggleHelp, keymap_bar};
 use crate::key_bindings::KEY_CONTEXT;
@@ -106,6 +108,14 @@ impl RepoView {
             cx.subscribe(&diff, |this, _, e: &Rollback, cx| this.rollback(e, cx)),
             cx.subscribe(&diff, |this, _, e: &PastLastHunk, cx| {
                 this.past_last_hunk(e, cx)
+            }),
+            // On with the path from the repo's root, which only the repo view knows
+            cx.subscribe(&diff, |this, _, e: &CommentWritten, cx| {
+                let path = this.repo_source.repo().root().join(&e.path);
+                cx.emit(CommentWritten {
+                    path: path.display().to_string(),
+                    ..e.clone()
+                })
             }),
         ];
 
@@ -372,6 +382,8 @@ impl RepoView {
 
 impl gpui::EventEmitter<OpenSource> for RepoView {}
 
+impl gpui::EventEmitter<CommentWritten> for RepoView {}
+
 /// The walkthrough when it is shown, since the diff isn't drawn then. Focus on what isn't drawn
 /// takes the keys away from the view.
 impl Focusable for RepoView {
@@ -429,8 +441,13 @@ impl Render for RepoView {
                     .child(div().flex_1().min_h_0().child(main))
                     .child(keymap_bar),
             );
+        let context = if self.diff.read(cx).is_writing_comment() {
+            "jetdiff_comment"
+        } else {
+            KEY_CONTEXT
+        };
         div()
-            .key_context(KEY_CONTEXT)
+            .key_context(context)
             .relative()
             .size_full()
             .flex()
