@@ -326,12 +326,28 @@ fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out).into_owned())
 }
 
+static PATH: OnceLock<String> = OnceLock::new();
+
+/// The `PATH` to find `git` and `gh` in. An app started from the Dock has launchd's, without
+/// `/opt/homebrew/bin`, so it can give the one from the user's shell.
+pub fn set_path(path: String) {
+    let _ = PATH.set(path);
+}
+
+fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    let mut cmd = Command::new(program);
+    if let Some(path) = PATH.get() {
+        cmd.env("PATH", path);
+    }
+    cmd
+}
+
 /// `/usr/bin/git` on macOS is a shim that makes each call several times slower, so we
 /// look up the real binary once.
 fn git_bin() -> &'static Path {
     static BIN: OnceLock<PathBuf> = OnceLock::new();
     BIN.get_or_init(|| {
-        Command::new("git")
+        command("git")
             .arg("--exec-path")
             .output()
             .ok()
@@ -343,13 +359,13 @@ fn git_bin() -> &'static Path {
 }
 
 fn git_bytes(dir: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
-    let mut cmd = Command::new(git_bin());
+    let mut cmd = command(git_bin());
     cmd.arg("-C").arg(dir).args(args);
     run(cmd, "git")
 }
 
 fn gh(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let mut cmd = Command::new("gh");
+    let mut cmd = command("gh");
     cmd.current_dir(dir).args(args);
     Ok(String::from_utf8_lossy(&run(cmd, "gh")?).into_owned())
 }
