@@ -11,9 +11,9 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use gpui::{
-    ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent,
-    MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, ScrollWheelEvent, Window,
-    actions, canvas, div, prelude::*, px,
+    ClipboardItem, Context, ElementInputHandler, Entity, EventEmitter, FocusHandle, Focusable,
+    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Render,
+    ScrollWheelEvent, Window, actions, canvas, div, prelude::*, px,
 };
 use jetdiff_app::help::DIFF_KEYMAP_BAR;
 use jetdiff_app::{
@@ -660,11 +660,18 @@ impl Render for FileDiffView {
         });
         let hovered = self.mode.hovered_fold().is_some();
         let shared = self.shared.clone();
+        let input = self
+            .is_writing_comment()
+            .then(|| (cx.entity(), self.focus.clone()));
         let code = canvas(
             |_, _, _| {},
             move |bounds, _, window, cx| {
                 if let Some(painter) = &painter {
                     painter.paint(bounds, &shared, window, cx);
+                }
+                if let Some((view, focus)) = &input {
+                    let handler = ElementInputHandler::new(bounds, view.clone());
+                    window.handle_input(focus, handler, cx);
                 }
             },
         )
