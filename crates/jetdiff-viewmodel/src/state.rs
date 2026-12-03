@@ -187,8 +187,8 @@ impl DiffState {
             }
             HalfPageDown => self.half_page(1, vp),
             HalfPageUp => self.half_page(-1, vp),
-            NextHunk => self.go_to_hunk(true, vp),
-            PreviousHunk => self.go_to_hunk(false, vp),
+            NextHunk | NextDiff => self.go_to_hunk(true, vp),
+            PreviousHunk | PreviousDiff => self.go_to_hunk(false, vp),
             FocusSide(side) => self.focus_side(side, vp),
             FoldOpen => self.change_folding(vp, |s, f| f.open_at(s.0, s.1)),
             ToggleFolds => self.change_folding(vp, |_, f| {

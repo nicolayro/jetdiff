@@ -257,7 +257,7 @@ impl RepoView {
             .iter()
             .position(|file| file.path == path);
         if let Some(file) = file {
-            self.landing = hunk;
+            self.landing = hunk.map(super::Landing::Hunk);
             self.selection
                 .update(cx, |selection, cx| selection.set(Some(file), cx));
         }

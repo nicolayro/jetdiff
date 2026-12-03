@@ -80,12 +80,14 @@ impl FileTree {
     }
 
     pub fn step(&mut self, forward: bool, cx: &mut Context<Self>) {
-        let Some(file) = self.selection.read(cx).0 else {
-            return;
-        };
-        if let Some(next) = self.files.next_file(file, forward) {
+        if let Some(next) = self.next_file(forward, cx) {
             self.selection.update(cx, |s, cx| s.set(Some(next), cx));
         }
+    }
+
+    /// Where `step` goes.
+    pub fn next_file(&self, forward: bool, cx: &App) -> Option<usize> {
+        self.files.next_file(self.selection.read(cx).0?, forward)
     }
 
     /// The selected file becomes visible, also when it was selected with the keyboard in a closed folder.

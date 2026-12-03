@@ -181,8 +181,8 @@ impl UnifiedState {
             GoToBottom => self.go_to_row(self.last_row(), viewport),
             HalfPageDown => self.half_page(1, viewport),
             HalfPageUp => self.half_page(-1, viewport),
-            NextHunk => self.go_to_hunk(true, viewport),
-            PreviousHunk => self.go_to_hunk(false, viewport),
+            NextHunk | NextDiff => self.go_to_hunk(true, viewport),
+            PreviousHunk | PreviousDiff => self.go_to_hunk(false, viewport),
             FoldOpen => self.change_folding(viewport, |row, folding| folding.open_at(row)),
             ToggleFolds => self.change_folding(viewport, |_, folding| {
                 let any_closed = folding.any_closed();
