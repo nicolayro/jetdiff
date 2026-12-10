@@ -65,12 +65,21 @@ impl RepoSource {
     /// The repo or worktree `dir` is in, with the commit list. Starts on Branch, or on Local changes
     /// when the branch has no commits of its own.
     pub fn open(dir: &Path) -> Result<(Self, Commits), String> {
-        let job = ReadJob {
+        Ok(Self::from_open_job(Self::open_job(dir).run()?))
+    }
+
+    /// `open` in two parts, so an app can run git in the background, since a `RepoSource` can't
+    /// be sent there.
+    pub fn open_job(dir: &Path) -> ReadJob {
+        ReadJob {
             root: dir.to_owned(),
             opened: Opened::Branch,
             selected: Selected::Branch,
             trigger: Trigger::SelectionChanged,
-        };
+        }
+    }
+
+    pub fn from_open_job(read: RepoRead) -> (Self, Commits) {
         let RepoRead {
             selected,
             repo,
@@ -78,7 +87,7 @@ impl RepoSource {
             branch_name,
             history,
             ..
-        } = job.run()?;
+        } = read;
         let source = Self {
             repo,
             opened: Opened::Branch,
@@ -87,7 +96,7 @@ impl RepoSource {
             changed_files: changed_files.into(),
             shown: None,
         };
-        Ok((source, Commits::new(branch_name, history)))
+        (source, Commits::new(branch_name, history))
     }
 
     pub fn repo(&self) -> &Repo {
