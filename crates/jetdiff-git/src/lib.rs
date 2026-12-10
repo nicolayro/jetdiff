@@ -200,18 +200,17 @@ impl Repo {
     pub fn changed_files(&self) -> Result<Vec<ChangedFile>, String> {
         let mut args = vec!["diff", "--name-status", "-z", "-M", &self.left_side];
         args.extend(self.right_side.as_deref());
-        let untracked = ["ls-files", "-z", "--others", "--exclude-standard"];
         let (diff, untracked) = thread::scope(|s| {
             let untracked = self
                 .right_side
                 .is_none()
-                .then(|| s.spawn(|| git(&self.root, &untracked)));
+                .then(|| s.spawn(|| untracked_files(&self.root)));
             (git(&self.root, &args), untracked.map(|t| t.join().unwrap()))
         });
         let mut files = parse_name_status(&diff?);
         if let Some(untracked) = untracked {
-            files.extend(untracked?.split_terminator('\0').map(|path| ChangedFile {
-                path: path.to_owned(),
+            files.extend(untracked?.into_iter().map(|path| ChangedFile {
+                path,
                 renamed_from: None,
                 status: FileStatus::Added,
             }));
@@ -296,6 +295,42 @@ fn github_slug(remote: &str) -> Option<&str> {
     let (_, rest) = remote.split_once("github.com")?;
     let rest = rest.strip_prefix([':', '/'])?;
     Some(rest.trim_end_matches('/').trim_end_matches(".git"))
+}
+
+/// `git status` first, since only it uses the untracked cache, and only in `normal` mode, which
+/// gives a new folder as `folder/`. In a large repo, `ls-files --others` over all of it takes
+/// seconds.
+fn untracked_files(root: &Path) -> Result<Vec<String>, String> {
+    let status = git(
+        root,
+        &[
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=normal",
+            "--no-renames",
+            "--ignore-submodules=all",
+        ],
+    )?;
+    let (folders, files): (Vec<&str>, Vec<&str>) = status
+        .split_terminator('\0')
+        .filter_map(|entry| entry.strip_prefix("?? "))
+        .partition(|path| path.ends_with('/'));
+    let mut files: Vec<String> = files.into_iter().map(str::to_owned).collect();
+    if !folders.is_empty() {
+        let mut args = vec![
+            "--literal-pathspecs",
+            "ls-files",
+            "-z",
+            "--others",
+            "--exclude-standard",
+            "--",
+        ];
+        args.extend(&folders);
+        let in_folders = git(root, &args)?;
+        files.extend(in_folders.split_terminator('\0').map(str::to_owned));
+    }
+    Ok(files)
 }
 
 /// The hash depends on whether the repo uses SHA-1 or SHA-256.
@@ -519,6 +554,31 @@ mod tests {
             ]
         );
         assert_eq!(repo.read(&files[0]).unwrap(), ["old\n", "new\n"]);
+    }
+
+    #[test]
+    fn untracked_files_as_ls_files_gives_them() {
+        let r = TempRepo::new("untracked");
+        r.write(".gitignore", "*.log\nbuild/\n");
+        r.write("tracked.rs", "a\n");
+        r.commit();
+        r.write("tracked.rs", "b\n");
+        r.write("top.rs", "x\n");
+        r.write("new/b.rs", "x\n");
+        r.write("new/deeper/c.rs", "x\n");
+        r.write("new/skip.log", "x\n");
+        r.write("build/out.rs", "x\n");
+        r.write("only-ignored/a.log", "x\n");
+        r.write("a/tracked.rs", "x\n");
+        r.git(&["add", "a/tracked.rs"]);
+        r.write("a/new.rs", "x\n");
+        let mut files = untracked_files(&r.0).unwrap();
+        files.sort();
+        let all = r.git(&["ls-files", "-z", "--others", "--exclude-standard"]);
+        let mut expected: Vec<&str> = all.split_terminator('\0').collect();
+        expected.sort();
+        assert_eq!(files, expected);
+        assert_eq!(files, ["a/new.rs", "new/b.rs", "new/deeper/c.rs", "top.rs"]);
     }
 
     #[test]

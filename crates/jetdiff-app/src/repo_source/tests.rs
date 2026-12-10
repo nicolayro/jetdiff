@@ -144,6 +144,16 @@ fn starts_on_branch_with_committed_and_uncommitted() {
 }
 
 #[test]
+fn opens_with_git_on_another_thread() {
+    let temp_repo = TempRepo::feature_branch("other-thread");
+    let job = RepoSource::open_job(&temp_repo.0);
+    let read = std::thread::spawn(move || job.run()).join().unwrap();
+    let (source, commits) = RepoSource::from_open_job(read.unwrap());
+    assert!(matches!(commits.row(0), CommitRow::Branch("feature")));
+    assert_eq!(paths(&source), ["a.rs", "b.rs"]);
+}
+
+#[test]
 fn starts_on_local_changes_without_own_commits() {
     let temp_repo = TempRepo::new("main");
     temp_repo.write("a.rs", "a\n");
