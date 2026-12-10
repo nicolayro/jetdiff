@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 
 use jetdiff_app::watcher::POLL;
 use jetdiff_app::{
-    AppCommand, Applied, Commits, FilePair, Notification, NotificationSlot, Overlay, RepoSource,
-    Selected, Show, Shown, SlotContent, app_command, empty_diff,
+    AppCommand, Applied, Commits, FilePair, Notification, NotificationSlot, Overlay, PastLastHunk,
+    RepoSource, Selected, Show, Shown, SlotContent, app_command, empty_diff,
 };
 use jetdiff_viewmodel::{FileDiff, Theme};
 use ratatui::Frame;
@@ -251,8 +251,32 @@ impl App {
                     Some(Err(text)) => self.show_brief(Notification::warning(text)),
                 }
             }
+            Some(Effect::PastLastHunk(past)) => self.past_last_hunk(past),
         }
         Ok(())
+    }
+
+    /// As in `RepoView` in GPUI.
+    fn past_last_hunk(&mut self, past: PastLastHunk) {
+        let Some(next) = self.next_file(past.forward()) else {
+            self.diff.forget_past_last_hunk();
+            return;
+        };
+        if !past.goes_on() {
+            self.show_brief(Notification::info(past.hint()));
+            return;
+        }
+        self.select(Some(next));
+        if past.forward() {
+            self.diff.land_on_hunk(0);
+        } else {
+            self.diff.land_on_last_hunk();
+        }
+    }
+
+    fn next_file(&self, forward: bool) -> Option<usize> {
+        let repo = self.source.repository()?;
+        repo.side_panel().files.next_file(repo.selected()?, forward)
     }
 
     fn event(&mut self, event: Event) -> io::Result<()> {
@@ -310,11 +334,7 @@ impl App {
             AppCommand::JumpToSource => return Ok(false),
             AppCommand::SourceReload => self.source_reload(),
             AppCommand::NextFile | AppCommand::PrevFile => {
-                let forward = cmd == AppCommand::NextFile;
-                if let Some(repo) = self.source.repository()
-                    && let Some(file) = repo.selected()
-                    && let Some(next) = repo.side_panel().files.next_file(file, forward)
-                {
+                if let Some(next) = self.next_file(cmd == AppCommand::NextFile) {
                     self.select(Some(next));
                 }
             }

@@ -12,14 +12,15 @@ use gpui::{
 };
 use jetdiff_app::help::{COMPACT_KEYMAP_BAR, DIFF_KEYMAP_BAR, WALKTHROUGH_KEYMAP_BAR};
 use jetdiff_app::{
-    Applied, Commits, DiskChange, Notification, ReadJob, RepoSource, Show, Shown, empty_diff,
+    Applied, Commits, DiskChange, Notification, PastLastHunk, ReadJob, RepoSource, Show, Shown,
+    empty_diff,
 };
 use jetdiff_viewmodel::metrics::FONT_SIZE;
 
 use crate::commit_list::{CommitList, SelectRow};
 use crate::confirm_dialog::confirm_dialog;
 use crate::file_diff::{
-    CommentWritten, FileDiffView, PastLastHunk, ResetZoom, Rollback, ZoomIn, ZoomOut, Zoomed,
+    CommentWritten, FileDiffView, ResetZoom, Rollback, ZoomIn, ZoomOut, Zoomed,
 };
 use crate::file_tree::{FileTree, Selection};
 use crate::help::{HideHelp, ToggleHelp, keymap_bar};
@@ -270,22 +271,19 @@ impl RepoView {
         }
     }
 
-    /// The first F7 past the last hunk says that the next one goes on, as in IntelliJ.
-    fn past_last_hunk(&mut self, e: &PastLastHunk, cx: &mut Context<Self>) {
-        let Some(next) = self.files.read(cx).next_file(e.forward, cx) else {
+    fn past_last_hunk(&mut self, past: &PastLastHunk, cx: &mut Context<Self>) {
+        let Some(next) = self.files.read(cx).next_file(past.forward(), cx) else {
+            // A file that is added later gets the hint first
+            self.diff.update(cx, |diff, _| diff.forget_past_last_hunk());
             return;
         };
-        if !e.again {
-            let hint = if e.forward {
-                "Press F7 again to go to the next file"
-            } else {
-                "Press Shift+F7 again to go to the previous file"
-            };
-            self.notification_slot
-                .update(cx, |slot, cx| slot.show_brief(Notification::info(hint), cx));
+        if !past.goes_on() {
+            self.notification_slot.update(cx, |slot, cx| {
+                slot.show_brief(Notification::info(past.hint()), cx)
+            });
             return;
         }
-        self.landing = Some(if e.forward {
+        self.landing = Some(if past.forward() {
             Landing::Hunk(0)
         } else {
             Landing::LastHunk

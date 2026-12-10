@@ -6,7 +6,10 @@ mod split_share;
 use std::rc::Rc;
 use std::time::Instant;
 
-use jetdiff_app::{Overlay, OverlaySlot, RollbackRequest, cursor_location, rollback_request};
+use jetdiff_app::{
+    Overlay, OverlaySlot, PastLastHunk, PastLastHunkMemory, RollbackRequest, cursor_location,
+    rollback_request,
+};
 use jetdiff_viewmodel::{
     Command, DiffMode, FileDiff, Horizontal, Key, KeyCode, KeyParser, ModeState, Parsed,
     PointerTarget, RowLayout, ScrollAnimator, SplitRows, SplitShare, Theme, UnifiedState, Viewport,
@@ -26,6 +29,7 @@ pub enum Effect {
     ShowBrief(String),
     Copy(String),
     Rollback(RollbackRequest),
+    PastLastHunk(PastLastHunk),
 }
 
 pub struct DiffView {
@@ -42,9 +46,12 @@ pub struct DiffView {
     diff_divider_grab: DiffDividerGrab,
     can_rollback: bool,
     overlay: OverlaySlot,
+    past_last_hunk: PastLastHunkMemory,
     paths: [String; 2],
     max_cols: usize,
     initialized: bool,
+    /// The hunk the diff lands on once the file is laid out.
+    landing: Option<usize>,
     area: Rect,
 }
 
@@ -68,8 +75,10 @@ impl DiffView {
             diff_divider_grab: DiffDividerGrab::default(),
             can_rollback: false,
             overlay: OverlaySlot::default(),
+            past_last_hunk: PastLastHunkMemory::default(),
             paths,
             initialized: false,
+            landing: None,
             area: Rect::default(),
         }
     }
@@ -94,7 +103,26 @@ impl DiffView {
         );
         self.scroll.jump(self.mode.scroll());
         self.keys.reset();
+        self.past_last_hunk.forget();
         self.initialized = false;
+        self.landing = None;
+    }
+
+    /// With the same landing as `n`, once the file is laid out.
+    pub fn land_on_hunk(&mut self, hunk: usize) {
+        if hunk < self.mode.diff().hunks().len() {
+            self.landing = Some(hunk);
+        }
+    }
+
+    pub fn forget_past_last_hunk(&mut self) {
+        self.past_last_hunk.forget();
+    }
+
+    pub fn land_on_last_hunk(&mut self) {
+        if let Some(last) = self.mode.diff().hunks().len().checked_sub(1) {
+            self.land_on_hunk(last);
+        }
     }
 
     /// Cursor and scroll are kept.
@@ -103,6 +131,7 @@ impl DiffView {
             return self.set_diff(diff, paths);
         };
         self.overlay.cancel_rollback();
+        self.past_last_hunk.forget();
         self.paths = paths;
         self.max_cols = diff.max_display_width();
         self.mode
@@ -157,6 +186,9 @@ impl DiffView {
         if !self.initialized {
             self.initialized = true;
             self.mode.init(viewport);
+            if let Some(hunk) = self.landing.take() {
+                self.mode.land_on_hunk(hunk, viewport);
+            }
         } else if resized {
             self.mode.resize(viewport);
         } else {
@@ -167,6 +199,7 @@ impl DiffView {
     }
 
     pub fn toggle_diff_mode(&mut self) -> Option<Effect> {
+        self.past_last_hunk.forget();
         if !self.mode.diff().can_split() {
             return None;
         }
@@ -188,6 +221,7 @@ impl DiffView {
     }
 
     pub fn toggle_help(&mut self) {
+        self.past_last_hunk.forget();
         self.overlay.toggle_help();
     }
 
@@ -208,6 +242,7 @@ impl DiffView {
     }
 
     fn execute(&mut self, cmd: Command) -> Option<Effect> {
+        self.past_last_hunk.before(cmd);
         match cmd {
             Command::Rollback => {
                 let diff = self.mode.diff();
@@ -229,6 +264,10 @@ impl DiffView {
                     self.scroll.animate(self.mode.scroll(), Instant::now());
                 } else if outcome.changed {
                     self.scroll.retarget(self.mode.scroll(), Instant::now());
+                }
+                // The app has the files and goes on to the next one
+                if let Some(past) = self.past_last_hunk.after(cmd, outcome.changed) {
+                    return Some(Effect::PastLastHunk(past));
                 }
                 if cmd != Command::ToggleFolds || !outcome.changed {
                     return None;
@@ -256,6 +295,7 @@ impl DiffView {
     /// A click on a closed fold opens it, as in GPUI.
     pub fn click(&mut self, x: u16, y: u16, now: Instant) {
         self.keys.reset();
+        self.past_last_hunk.forget();
         self.overlay.close();
         if self.grab_diff_divider(x, y, now) || !self.area.contains((x, y).into()) {
             return;
@@ -275,6 +315,7 @@ impl DiffView {
     }
 
     pub fn wheel(&mut self, down: bool) {
+        self.past_last_hunk.forget();
         if let Some(viewport) = self.viewport() {
             self.scroll.stop(self.mode.scroll_mut());
             let rows = WHEEL_ROWS as f32;
