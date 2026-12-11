@@ -44,6 +44,7 @@ actions!(
         NextCommit,
         PrevCommit,
         ToggleWalkthrough,
+        ToggleFileList,
         SourceReload,
         JumpToSource
     ]
@@ -459,6 +460,10 @@ impl Render for RepoView {
             .on_action(cx.listener(Self::focus_down))
             .on_action(cx.listener(Self::focus_up))
             .on_action(cx.listener(Self::toggle_side_panel))
+            .on_action(cx.listener(|_, _: &ToggleFileList, window, cx| {
+                cx.update_global::<Settings, _>(|s, _| s.flat_file_list = !s.flat_file_list);
+                window.refresh();
+            }))
             .on_action(cx.listener(Self::source_reload))
             .on_action(cx.listener(Self::jump_to_source))
             .on_action(cx.listener(|this, _: &NextFile, _, cx| {

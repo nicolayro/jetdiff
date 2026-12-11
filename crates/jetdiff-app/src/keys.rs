@@ -24,6 +24,8 @@ pub enum AppCommand {
     HideHelp,
     /// The file on disk at the cursor's line, like `Jump to Source` in IntelliJ.
     JumpToSource,
+    /// Only the files, or the tree.
+    ToggleFileList,
     Quit,
 }
 
@@ -48,6 +50,7 @@ pub const BINDINGS: &[(&str, AppCommand)] = &[
     ("w", AppCommand::ToggleWalkthrough),
     ("P", AppCommand::PrevCommit),
     ("r", AppCommand::SourceReload),
+    ("t", AppCommand::ToggleFileList),
     ("?", AppCommand::ToggleHelp),
     ("escape", AppCommand::HideHelp),
     ("secondary-down", AppCommand::JumpToSource),

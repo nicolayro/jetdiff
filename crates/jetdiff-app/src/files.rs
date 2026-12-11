@@ -43,6 +43,13 @@ impl Files {
         self.cursor = self.cursor.min(self.rows.len().saturating_sub(1));
     }
 
+    /// Only the files, or the tree. The cursor goes to the top, so call `reveal` for the selected file.
+    pub fn set_flat(&mut self, flat: bool) {
+        self.tree.set_flat(flat);
+        self.rows = self.tree.rows().into();
+        self.cursor = 0;
+    }
+
     pub fn first(&self) -> Option<usize> {
         self.tree.first()
     }
@@ -128,6 +135,15 @@ mod tests {
         t.select(0);
         assert_eq!(t.reveal(0), Some(1));
         assert_eq!(t.rows().len(), 3);
+    }
+
+    #[test]
+    fn flat_shows_only_the_files() {
+        let mut t = files(&["src/a.rs", "b.rs"]);
+        t.set_flat(true);
+        assert_eq!(t.rows().len(), 2);
+        assert_eq!(t.reveal(1), Some(1));
+        assert_eq!(t.select(0), Some(0));
     }
 
     #[test]

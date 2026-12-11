@@ -8,7 +8,7 @@ use crate::file_diff::{ResetZoom, ToggleDiffMode, ZoomIn, ZoomOut};
 use crate::help::{HideHelp, ToggleHelp};
 use crate::repo_view::{
     FocusDown, FocusLeft, FocusRight, FocusUp, JumpToSource, NextCommit, NextFile, PrevCommit,
-    PrevFile, SourceReload, ToggleSidePanel, ToggleWalkthrough,
+    PrevFile, SourceReload, ToggleFileList, ToggleSidePanel, ToggleWalkthrough,
 };
 
 pub const KEY_CONTEXT: &str = "jetdiff";
@@ -45,6 +45,7 @@ fn key_binding(keys: &str, command: AppCommand) -> KeyBinding {
         AppCommand::ToggleHelp => KeyBinding::new(keys, ToggleHelp, context),
         AppCommand::HideHelp => KeyBinding::new(keys, HideHelp, context),
         AppCommand::JumpToSource => KeyBinding::new(keys, JumpToSource, context),
+        AppCommand::ToggleFileList => KeyBinding::new(keys, ToggleFileList, context),
         AppCommand::Quit => KeyBinding::new(keys, Quit, context),
     }
 }
