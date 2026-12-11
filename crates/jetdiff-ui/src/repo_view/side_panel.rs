@@ -29,7 +29,9 @@ impl RepoView {
                 .unwrap_or_else(div),
             None => self.sections(window, cx),
         };
-        let content_width = self.files.update(cx, |tree, _| tree.content_width(window));
+        let content_width = self
+            .files
+            .update(cx, |tree, cx| tree.content_width(window, cx));
         let window_width = f32::from(window.viewport_size().width) / self.scale;
         let width = self.width.resolve(content_width, window_width);
         let palette = cx.global::<Settings>().theme.palette;

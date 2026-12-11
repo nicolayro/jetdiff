@@ -22,6 +22,8 @@ pub enum AppCommand {
     SourceReload,
     ToggleHelp,
     HideHelp,
+    /// Only the files, or the tree.
+    ToggleFileList,
     Quit,
 }
 
@@ -46,6 +48,7 @@ pub const BINDINGS: &[(&str, AppCommand)] = &[
     ("w", AppCommand::ToggleWalkthrough),
     ("P", AppCommand::PrevCommit),
     ("r", AppCommand::SourceReload),
+    ("t", AppCommand::ToggleFileList),
     ("?", AppCommand::ToggleHelp),
     ("escape", AppCommand::HideHelp),
     ("q", AppCommand::Quit),

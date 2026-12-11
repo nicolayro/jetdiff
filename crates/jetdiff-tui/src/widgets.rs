@@ -1,7 +1,9 @@
 //! The path, the keymap bar, the notification, the help and the rollback dialog.
 
 use jetdiff_app::Notification;
-use jetdiff_app::help::{ALL, DIFF_KEYMAP_BAR, WALKTHROUGH, WALKTHROUGH_HELP, ZOOM};
+use jetdiff_app::help::{
+    ALL, DIFF_KEYMAP_BAR, FILE_LIST_HELP, WALKTHROUGH, WALKTHROUGH_HELP, ZOOM,
+};
 use jetdiff_viewmodel::Theme;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -91,7 +93,7 @@ pub fn help(area: Rect, theme: &Theme, buf: &mut Buffer) {
         // A terminal can't zoom
         let rows = rows
             .iter()
-            .filter(|&&row| row != ZOOM && row != WALKTHROUGH_HELP);
+            .filter(|&&row| row != ZOOM && row != WALKTHROUGH_HELP && row != FILE_LIST_HELP);
         for (labels, description) in rows {
             let key = labels.join(" ");
             lines.push(Line::from(vec![

@@ -26,6 +26,8 @@ pub const WALKTHROUGH_KEYMAP_BAR: [Keys; 7] = [
 /// The walkthrough is only in the window so far, so the terminal leaves these out.
 pub const WALKTHROUGH: Keys = (&["w"], "walkthrough");
 pub const WALKTHROUGH_HELP: Keys = (&["w"], "walkthrough, in steps");
+/// Only in the window, as the walkthrough.
+pub const FILE_LIST_HELP: Keys = (&["t"], "file list/tree");
 
 /// Zoom is on the secondary modifier, which is Cmd only on macOS.
 pub const ZOOM: Keys = if cfg!(target_os = "macos") {
@@ -57,6 +59,7 @@ pub const ALL: [(&str, &[Keys]); 4] = [
             (&["N", "P"], "next/previous commit"),
             (&["⌃hjkl"], "move focus"),
             (&["b"], "toggle side panel"),
+            FILE_LIST_HELP,
         ],
     ),
     ("Folds", &[(&["o"], "open fold"), (&["f"], "toggle folds")]),

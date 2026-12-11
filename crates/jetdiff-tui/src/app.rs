@@ -318,7 +318,7 @@ impl App {
                 }
             }
             // The walkthrough is only in the window so far
-            AppCommand::ToggleWalkthrough => return Ok(false),
+            AppCommand::ToggleWalkthrough | AppCommand::ToggleFileList => return Ok(false),
             AppCommand::NextCommit | AppCommand::PrevCommit => {
                 let selected = self.source.repository_mut().and_then(|repo| {
                     repo.side_panel_mut()

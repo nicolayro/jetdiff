@@ -31,7 +31,7 @@ pub use icons::Assets;
 pub use key_bindings::{KEY_CONTEXT, Quit, key_bindings};
 pub use repo_view::{
     FocusDown, FocusLeft, FocusRight, FocusUp, NextCommit, NextFile, PrevCommit, PrevFile,
-    RepoView, SourceReload, ToggleSidePanel, ToggleWalkthrough,
+    RepoView, SourceReload, ToggleFileList, ToggleSidePanel, ToggleWalkthrough,
 };
 pub use settings::Settings;
 pub use text::load_font;
